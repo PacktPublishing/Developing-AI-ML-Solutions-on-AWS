@@ -6,6 +6,8 @@
 #   - Strands / LambdaCoin: the agent mark and the classic AWS Lambda coin.
 #   - MinIO, MLflow, Ollama, Postgres, Iceberg, Trino, FastAPI, OpenSearch: local-stack tools (SVG).
 #   - Claude: the Claude mark, for the model and the tools it drives.
+#   - OpenSearchMemory: drawn here, in the Analytics family colour, because
+#     AWS has published no icon for the service yet.
 Definitions:
   CustomIcons:
     Type: Directory
@@ -55,6 +57,10 @@ Definitions:
     Type: Preset
     Icon: {Source: CustomIcons, Path: "fastapi.png"}
     Label: {Title: "FastAPI", Color: "rgba(0, 0, 0, 255)"}
+  OpenSearchMemory:
+    Type: Preset
+    Icon: {Source: CustomIcons, Path: "opensearch-memory.png"}
+    Label: {Title: "Amazon OpenSearch Memory", Color: "rgba(0, 0, 0, 255)"}
   OpenSearch:
     Type: Preset
     Icon: {Source: CustomIcons, Path: "opensearch.png"}

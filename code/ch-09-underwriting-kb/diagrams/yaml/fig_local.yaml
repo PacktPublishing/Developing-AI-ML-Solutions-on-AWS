@@ -45,7 +45,7 @@ Diagram:
       Title: "Strands agent"
     Backends:
       Type: AWS::Diagram::VerticalStack
-      Children: [Ollama, Store]
+      Children: [Ollama, Store, Memory]
     Ollama:
       Type: AWS::Diagram::Resource
       Preset: "Ollama"
@@ -54,9 +54,14 @@ Diagram:
       Type: AWS::Diagram::Resource
       Preset: "OpenSearch"
       Title: "OpenSearch\ncontainer + Dashboards"
+    Memory:
+      Type: AWS::Diagram::Resource
+      Preset: "OpenSearchMemory"
+      Title: "OpenSearch Memory\nfrom source"
 
   Links:
     - {Source: Underwriter, SourcePosition: E, Target: App, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
     - {Source: App, SourcePosition: E, Target: Agent, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
     - {Source: Agent, SourcePosition: E, Target: Ollama, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
     - {Source: Agent, SourcePosition: E, Target: Store, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Agent, SourcePosition: E, Target: Memory, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Amazon OpenSearch Memory. AWS has published no icon for the service, so
+       this is drawn in the Analytics family colour (#8C4FFF) rather than
+       borrowing another product's badge: stored memories, and the retention
+       that eventually removes them. -->
+  <rect width="256" height="256" fill="#8C4FFF"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="44" y="60" width="168" height="34" rx="17"/>
+    <rect x="44" y="111" width="168" height="34" rx="17"/>
+    <rect x="44" y="162" width="124" height="34" rx="17"/>
+  </g>
+  <circle cx="190" cy="186" r="44" fill="#8C4FFF"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="190" cy="186" r="34"/>
+    <path d="M190 166 L190 186 L205 196"/>
+  </g>
+</svg>
