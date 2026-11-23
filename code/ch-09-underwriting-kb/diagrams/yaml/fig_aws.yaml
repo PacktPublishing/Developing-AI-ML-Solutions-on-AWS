@@ -29,7 +29,7 @@ Diagram:
       Type: AWS::Diagram::Cloud
       Preset: AWSCloudNoLogo
       Direction: horizontal
-      Children: [ApiGateway, Lambda, Backends]
+      Children: [ApiGateway, Lambda, Gap, Backends]
 
     ApiGateway:
       Type: AWS::Diagram::Resource
@@ -37,7 +37,7 @@ Diagram:
       Title: "API Gateway\nask / cases"
     Lambda:
       Type: AWS::Diagram::Resource
-      Preset: "LambdaCoin"
+      Preset: "AWS Lambda"
       Title: "AWS Lambda\n(container image)"
       Direction: vertical
       Children: [LambdaApp, Agent]
@@ -49,6 +49,15 @@ Diagram:
       Type: AWS::Diagram::Resource
       Preset: "Strands"
       Title: "Strands agent"
+    # An empty column. The three links share one vertical corridor, and awsdac
+    # puts it midway between the Lambda box and the backends, where it used to
+    # run through their captions. This widens that lane.
+    Gap:
+      Type: AWS::Diagram::VerticalStack
+      Children: [GapIcon]
+    GapIcon:
+      Type: AWS::Diagram::VerticalStack
+      Children: []
     Backends:
       Type: AWS::Diagram::VerticalStack
       Children: [Bedrock, OpenSearch, Memory]
@@ -68,6 +77,6 @@ Diagram:
   Links:
     - {Source: Underwriter, SourcePosition: E, Target: ApiGateway, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
     - {Source: ApiGateway, SourcePosition: E, Target: Lambda, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
-    - {Source: Agent, SourcePosition: E, Target: Bedrock, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
-    - {Source: Agent, SourcePosition: E, Target: OpenSearch, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
-    - {Source: Agent, SourcePosition: E, Target: Memory, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Lambda, SourcePosition: E, Target: Bedrock, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Lambda, SourcePosition: E, Target: OpenSearch, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Lambda, SourcePosition: E, Target: Memory, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
