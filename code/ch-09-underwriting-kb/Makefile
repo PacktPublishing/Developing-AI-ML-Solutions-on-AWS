@@ -109,6 +109,20 @@ test:
 neural:
 	uv run --no-project local/neural_search.py
 
+# memory: write one exchange of a review and read it back. Local by default;
+# OSM_ENDPOINT= (empty) sends the same calls to the real service.
+ACTOR ?= underwriter-ada
+OSM_ENDPOINT ?= http://localhost:9230
+memory:
+	OSM_ENDPOINT=$(OSM_ENDPOINT) OSM_SPACE_ID=$(OSM_SPACE_ID) PYTHONPATH=src \
+		uv run --with boto3 src/memory.py --actor $(ACTOR) --session $(CASE) \
+		--said "Exclude the two own-account transfers and recompute the ratio." \
+		--answered "Excluding those transfers the debt-to-income ratio is 0.31."
+	@sleep 20
+	OSM_ENDPOINT=$(OSM_ENDPOINT) OSM_SPACE_ID=$(OSM_SPACE_ID) PYTHONPATH=src \
+		uv run --with boto3 src/memory.py --actor $(ACTOR) \
+		--recall "what did the underwriter exclude from income"
+
 # Regenerate the architecture figures from diagrams/yaml/ with a pinned awsdac (AWS icons fetched at render time, custom icons from shared assets/diagrams/).
 # The shared icons come from `make icons` at the repository root; WIDTH sets
 # output pixel width (0 = awsdac native).

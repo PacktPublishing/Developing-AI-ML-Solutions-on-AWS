@@ -147,6 +147,22 @@ Resources:
                 Action: aws-marketplace:ViewSubscriptions
                 Resource: '*'
 
+              # The app writes and reads one underwriter's memories. The Null
+              # check is what makes the actor condition bite: without it a
+              # request that names no actor reads every actor in the space.
+              - Sid: Memory
+                Effect: Allow
+                Action:
+                  - osm:CreateEvent
+                  - osm:SearchMemories
+                  - osm:ListMemories
+                  - osm:SearchEvents
+                  - osm:ListEvents
+                Resource: !Sub arn:aws:osm:${AWS::Region}:${AWS::AccountId}:space/${MemorySpace.SpaceId}
+                Condition:
+                  "Null":
+                    osm:actorId: "false"
+
   # ---------------------------------------------------------------------------
   # who may use the app: named underwriters in a Cognito user pool. Accounts are
   # created by an administrator only, never by self sign-up.
@@ -480,6 +496,149 @@ Resources:
                   cfnresponse.send(event, context, cfnresponse.FAILED,
                                    {"Error": str(exc)[:900]}, CONNECTOR)
 
+  # ---------------------------------------------------------------------------
+  # the agent's memory: an Amazon OpenSearch Memory space. The service has no
+  # CloudFormation resource, so the stack makes one through a provider of its
+  # own, the way the neural model above is made.
+  # ---------------------------------------------------------------------------
+  MemoryProviderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: manage-memory-space
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - osm:CreateSpace
+                  - osm:GetSpace
+                  - osm:ListSpaces
+                  - osm:UpdateSpace
+                  - osm:DeleteSpace
+                Resource: !Sub arn:aws:osm:${AWS::Region}:${AWS::AccountId}:space/*
+
+  MemoryProvider:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 900
+      Role: !GetAtt MemoryProviderRole.Arn
+      Code:
+
+        # Signed by hand rather than through boto3: OpenSearch Memory is newer
+        # than the boto3 the runtime carries, and the API is one POST with a
+        # target header, so the signer is the only part worth borrowing.
+        ZipFile: |
+          import json
+          import time
+          import urllib.error
+          import urllib.request
+
+          import boto3
+          import cfnresponse
+          from botocore.auth import SigV4Auth
+          from botocore.awsrequest import AWSRequest
+
+          SERVICE = "osm"
+
+
+          def call(region, action, body):
+              """Send one OpenSearch Memory request and return the parsed reply."""
+              url = f"https://{SERVICE}.{region}.api.aws/"
+              payload = json.dumps(body)
+              headers = {
+                  "Content-Type": "application/x-amz-json-1.0",
+                  "X-Amz-Target": f"OpenSearchMemory.{action}",
+              }
+              signed = AWSRequest(method="POST", url=url, data=payload, headers=headers)
+              SigV4Auth(boto3.Session().get_credentials(), SERVICE, region).add_auth(signed)
+              request = urllib.request.Request(
+                  url, data=payload.encode(), headers=dict(signed.headers), method="POST"
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=60) as reply:
+                      return json.loads(reply.read() or b"{}")
+              except urllib.error.HTTPError as err:
+                  detail = err.read().decode("utf-8", "replace")
+                  raise RuntimeError(f"{action}: {detail[:500]}") from err
+
+
+          def wait_active(region, space_id):
+              """Poll the space until it leaves CREATING."""
+              for _ in range(120):
+                  status = call(region, "GetSpace", {"spaceId": space_id})["status"]
+                  if status == "ACTIVE":
+                      return
+                  if status == "FAILED":
+                      raise RuntimeError(f"space {space_id} reached FAILED")
+                  time.sleep(5)
+              raise RuntimeError(f"space {space_id} never became ACTIVE")
+
+
+          def handler(event, context):
+              """Create, update or delete the chapter's memory space."""
+              kind = event["RequestType"]
+              props = event["ResourceProperties"]
+              region = props["Region"]
+              strategies = json.loads(props["MemoryStrategies"])
+              existing = event.get("PhysicalResourceId", "")
+              try:
+                  if kind == "Delete":
+                      if existing.startswith("sp-"):
+                          call(region, "DeleteSpace", {"spaceId": existing})
+                      cfnresponse.send(event, context, cfnresponse.SUCCESS, {}, existing)
+                      return
+                  retention = {
+                      "eventExpiryDays": int(props["EventExpiryDays"]),
+                      "memoryExpiryDays": int(props["MemoryExpiryDays"]),
+                  }
+                  if kind == "Update" and existing.startswith("sp-"):
+                      call(region, "UpdateSpace", {
+                          "spaceId": existing, "memoryStrategies": strategies, **retention})
+                      wait_active(region, existing)
+                      space_id = existing
+                  else:
+                      made = call(region, "CreateSpace", {
+                          "name": props["Name"],
+                          "memoryStrategies": strategies,
+                          "extractionModelId": props["ExtractionModelId"],
+                          **retention,
+                      })
+                      space_id = made["spaceId"]
+                      wait_active(region, space_id)
+                  cfnresponse.send(event, context, cfnresponse.SUCCESS,
+                                   {"SpaceId": space_id}, space_id)
+              except Exception as exc:  # surface the reason in the stack event
+                  cfnresponse.send(event, context, cfnresponse.FAILED,
+                                   {"Error": str(exc)[:900]}, existing or "no-space")
+
+  MemorySpace:
+    Type: AWS::CloudFormation::CustomResource
+    Properties:
+      ServiceToken: !GetAtt MemoryProvider.Arn
+      Region: !Ref AWS::Region
+      Name: !Sub ch09-underwriter-review-${AWS::AccountId}
+
+      # A review is the unit: the facts of the case, and the session summary the
+      # underwriter comes back to.
+      MemoryStrategies: |-
+        [{"type": "SEMANTIC", "name": "case-facts"},
+         {"type": "SUMMARY", "name": "review-summary"}]
+      ExtractionModelId: anthropic.claude-haiku-5-5
+      EventExpiryDays: 30
+      MemoryExpiryDays: 90
+
   NeuralModel:
     Type: AWS::CloudFormation::CustomResource
     Properties:
@@ -493,6 +652,10 @@ Resources:
       Dimension: 1024
 
 Outputs:
+  MemorySpaceId:
+    Description: the OpenSearch Memory space the agent writes its reviews to
+    Value: !GetAtt MemorySpace.SpaceId
+
   DomainEndpoint:
     Value: !GetAtt Kb.DomainEndpoint
 
