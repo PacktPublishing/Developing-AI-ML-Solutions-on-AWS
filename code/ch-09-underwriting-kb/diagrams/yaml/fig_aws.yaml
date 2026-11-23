@@ -29,7 +29,7 @@ Diagram:
       Type: AWS::Diagram::Cloud
       Preset: AWSCloudNoLogo
       Direction: horizontal
-      Children: [ApiGateway, Lambda, Gap, Backends]
+      Children: [ApiGateway, Lambda, Backends]
 
     ApiGateway:
       Type: AWS::Diagram::Resource
@@ -37,7 +37,7 @@ Diagram:
       Title: "API Gateway\nask / cases"
     Lambda:
       Type: AWS::Diagram::Resource
-      Preset: "AWS Lambda"
+      Preset: "LambdaCoin"
       Title: "AWS Lambda\n(container image)"
       Direction: vertical
       Children: [LambdaApp, Agent]
@@ -49,18 +49,9 @@ Diagram:
       Type: AWS::Diagram::Resource
       Preset: "Strands"
       Title: "Strands agent"
-    # An empty column. The three links share one vertical corridor, and awsdac
-    # puts it midway between the Lambda box and the backends, where it used to
-    # run through their captions. This widens that lane.
-    Gap:
-      Type: AWS::Diagram::VerticalStack
-      Children: [GapIcon]
-    GapIcon:
-      Type: AWS::Diagram::VerticalStack
-      Children: []
     Backends:
       Type: AWS::Diagram::VerticalStack
-      Children: [Bedrock, OpenSearch, Memory]
+      Children: [OpenSearch, Memory, Bedrock]
     Bedrock:
       Type: AWS::Diagram::Resource
       Preset: "Amazon Bedrock"
@@ -68,11 +59,11 @@ Diagram:
     OpenSearch:
       Type: AWS::Diagram::Resource
       Preset: "Amazon OpenSearch Service"
-      Title: "OpenSearch Service\ndomain + Dashboards"
+      Title: "OpenSearch\nService domain"
     Memory:
       Type: AWS::Diagram::Resource
       Preset: "Analytics"
-      Title: "OpenSearch Memory\nspace"
+      Title: "OpenSearch\nMemory space"
 
   Links:
     - {Source: Underwriter, SourcePosition: E, Target: ApiGateway, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
