@@ -227,13 +227,13 @@
       "Effect": "Allow",
       "Action": [
         "osm:CreateSpace",
+        "osm:DeleteSpace",
         "osm:GetSpace",
         "osm:ListSpaces",
-        "osm:UpdateSpace",
-        "osm:DeleteSpace",
+        "osm:ListTagsForResource",
         "osm:TagResource",
         "osm:UntagResource",
-        "osm:ListTagsForResource"
+        "osm:UpdateSpace"
       ],
       "Resource": "arn:aws:osm:us-east-1:*:space/*"
     },
