@@ -56,7 +56,7 @@ Diagram:
       Title: "OpenSearch\ncontainer + Dashboards"
     Memory:
       Type: AWS::Diagram::Resource
-      Preset: "OpenSearchMemory"
+      Preset: "Analytics"
       Title: "OpenSearch Memory\nfrom source"
 
   Links:

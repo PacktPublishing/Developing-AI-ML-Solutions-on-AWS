@@ -62,7 +62,7 @@ Diagram:
       Title: "OpenSearch Service\ndomain + Dashboards"
     Memory:
       Type: AWS::Diagram::Resource
-      Preset: "OpenSearchMemory"
+      Preset: "Analytics"
       Title: "OpenSearch Memory\nspace"
 
   Links:
