@@ -42,6 +42,32 @@ services:
       search:
         condition: service_healthy
 
+  memory:
+    # Amazon OpenSearch Memory, from source (./memory): the osm operations the
+    # chapter calls, spoken as AWS JSON 1.0 on POST / so boto3 reaches it with
+    # endpoint_url alone. Spaces, events and memories live in the local engine
+    # next door; Ollama extracts the memories and embeds them. The AWS Emulator
+    # does not carry this service, which is why the stack serves it here.
+    build: ./memory
+    environment:
+      - OPENSEARCH_URL=http://search:9200
+      - OLLAMA_URL=http://host.docker.internal:11434
+      - OLLAMA_TEXT_MODEL=${OLLAMA_TEXT_MODEL:-qwen3:4b}
+      - OLLAMA_EMBED_MODEL=${OLLAMA_EMBED_MODEL:-mxbai-embed-large}
+      - EMBED_DIM=${EMBED_DIM:-1024}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "9230:9230"
+    depends_on:
+      search:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:9230/')\""]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
   cognito:
     # the underwriters' user pool, from source (./cognito): the cognito-idp calls the
     # chapter makes and the pool's JWKS, so the page signs in and the app checks
