@@ -28,6 +28,9 @@ EMBED_DIM = int(os.environ.get("EMBED_DIM", "1024"))
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 ACCOUNT = os.environ.get("ACCOUNT_ID", "000000000000")
 
+# The ids the service mints: a space is sp- and 12 hex, an event ev- and 12
+# of base36, a memory mem- and a uuid. Read off a real space, so a local id
+# cannot pass a check that a deployed one would fail.
 SPACES = "osm_spaces"
 EVENTS = "osm_events"
 MEMORIES = "osm_memories"
@@ -303,6 +306,12 @@ def delete_space(body: dict) -> dict:
 # -------------------------------------------------------------------------------
 # Events
 # -------------------------------------------------------------------------------
+def _event_id() -> str:
+    """Return an event id in the service's shape: ev- and 12 of base36."""
+    alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
+    return "ev-" + "".join(secrets.choice(alphabet) for _ in range(12))
+
+
 def _turns(payload: dict) -> list[dict]:
     """Return the conversation turns of an event payload."""
     if "conversational" not in payload:
@@ -362,7 +371,7 @@ def _run_strategies(space: dict, event: dict, turns: list[dict]) -> None:
                     event["eventTimestamp"] + expiry_days * 86400
                 ) * 1000
             _call(
-                f"{OPENSEARCH_URL}/{MEMORIES}/_doc/{uuid.uuid4().hex}?refresh=true",
+                f"{OPENSEARCH_URL}/{MEMORIES}/_doc/mem-{uuid.uuid4()}?refresh=true",
                 memory,
                 "PUT",
             )
@@ -380,7 +389,7 @@ def create_event(body: dict) -> dict:
     _check_metadata(metadata)
     turns = _turns(body["payload"])
     event = {
-        "eventId": uuid.uuid4().hex,
+        "eventId": _event_id(),
         "spaceId": space["spaceId"],
         "actorId": actor_id,
         # A session is generated when the caller omits one, and comes back in the reply.
@@ -437,15 +446,20 @@ def search_events(body: dict) -> dict:
             },
         },
     )
+    # A found event carries what matched and how well, not the ids the write
+    # returned: the caller already has those.
     return {
         "events": [
             {
                 "eventId": hit["_id"],
-                "spaceId": space["spaceId"],
-                "actorId": hit["_source"]["system_metadata"]["actor_id"],
-                "sessionId": hit["_source"]["system_metadata"]["session_id"],
-                "eventTimestamp": hit["_source"]["system_metadata"]["created_at"]
-                / 1000,
+                "score": hit["_score"],
+                "systemMetadata": {
+                    "actorId": hit["_source"]["system_metadata"]["actor_id"],
+                    "sessionId": hit["_source"]["system_metadata"]["session_id"],
+                    "createdAt": hit["_source"]["system_metadata"]["created_at"] / 1000,
+                },
+                "metadata": hit["_source"].get("metadata") or {},
+                "matchedContent": hit["_source"]["event_text"],
             }
             for hit in hits
         ]

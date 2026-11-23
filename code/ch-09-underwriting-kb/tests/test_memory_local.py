@@ -1,6 +1,7 @@
 """The local OpenSearch Memory serves the osm operations boto3 sends it."""
 
 import importlib.util
+import re
 import socket
 import threading
 import time
@@ -189,3 +190,38 @@ def test_an_unknown_space_is_not_found(osm):
     with pytest.raises(ClientError) as err:
         osm.get_space(spaceId="sp-000000000000")
     assert err.value.response["Error"]["Code"] == "ResourceNotFoundException"
+
+
+def test_the_ids_look_like_the_service_mints_them(osm, space):
+    """Local ids carry the service's own prefixes, read off a deployed space."""
+    event = osm.create_event(
+        spaceId=space["spaceId"], actorId=ACTOR, payload=_conversation(TURNS[:2])
+    )["event"]
+    assert re.fullmatch(r"ev-[0-9a-z]{12}", event["eventId"])
+    found = _wait_for_memories(osm, space["spaceId"], {"SEMANTIC"})
+    assert all(re.fullmatch(r"mem-[0-9a-f-]{36}", m["memoryId"]) for m in found)
+
+
+def test_a_found_event_carries_what_matched(osm, space):
+    """SearchEvents answers with the match and its score, not the write's ids."""
+    osm.create_event(
+        spaceId=space["spaceId"],
+        actorId=ACTOR,
+        sessionId="review-CASE-20260000",
+        payload=_conversation(TURNS),
+    )
+    found = osm.search_events(
+        spaceId=space["spaceId"],
+        actorId=ACTOR,
+        query={"match": {"event_text": "transfers"}},
+    )["events"]
+    assert found
+    first = found[0]
+    assert set(first) == {
+        "eventId",
+        "score",
+        "systemMetadata",
+        "metadata",
+        "matchedContent",
+    }
+    assert first["systemMetadata"]["sessionId"] == "review-CASE-20260000"
