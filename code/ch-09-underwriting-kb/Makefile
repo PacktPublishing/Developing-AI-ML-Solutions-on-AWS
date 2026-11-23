@@ -1,4 +1,4 @@
-.PHONY: neural up gen seed ask cases app all down lint test diagrams statements review context eval auth call
+.PHONY: memory neural up gen seed ask cases app all down lint test diagrams statements review context eval auth call
 
 # the whole local flow in one command: the vector store, the synthetic corpus, the embeddings,
 # and a case-retrieval query. make down when done.
@@ -118,9 +118,8 @@ memory:
 		uv run --with boto3 src/memory.py --actor $(ACTOR) --session $(CASE) \
 		--said "Exclude the two own-account transfers and recompute the ratio." \
 		--answered "Excluding those transfers the debt-to-income ratio is 0.31."
-	@sleep 20
 	OSM_ENDPOINT=$(OSM_ENDPOINT) OSM_SPACE_ID=$(OSM_SPACE_ID) PYTHONPATH=src \
-		uv run --with boto3 src/memory.py --actor $(ACTOR) \
+		uv run --with boto3 src/memory.py --actor $(ACTOR) --wait 180 \
 		--recall "what did the underwriter exclude from income"
 
 # Regenerate the architecture figures from diagrams/yaml/ with a pinned awsdac (AWS icons fetched at render time, custom icons from shared assets/diagrams/).

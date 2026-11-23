@@ -1,4 +1,4 @@
-.PHONY: iam secret build-setup source image deploy gen seed url ask cases user app-ask eval round teardown
+.PHONY: iam secret build-setup source image deploy gen seed url ask cases user app-ask eval round memory neural teardown
 
 # the whole AWS round in one command (run make iam once first, as the account admin): the app
 # image via CodeBuild, the OpenSearch domain and app, then seed the corpus, check retrieval,
@@ -13,6 +13,7 @@ round:
 	$(MAKE) eval
 	$(MAKE) user
 	$(MAKE) app-ask
+	$(MAKE) memory
 
 REGION := us-east-1
 STACK := ch09-underwriting-kb
@@ -30,6 +31,7 @@ ENDPOINT = $(call output,DomainEndpoint)
 SOURCE_BUCKET = $(call build_output,SourceBucket)
 IMAGE = $(call build_output,ImageUri)
 
+CASE ?= CASE-20260000
 Q ?= How is DTI assessed for a grocery business?
 DEAL ?= A logistics firm seeks a 500,000 US dollar working-capital loan for six months.
 
@@ -128,6 +130,18 @@ neural:
 		--endpoint https://$(call output,DomainEndpoint) \
 		--user $(call output,MasterUserName) --password "$(PW)" \
 		--model-id="$(call output,NeuralModelId)"
+
+# memory: write one exchange of a review to the space the stack made, then read
+# it back. The same seam the local stack serves, with no endpoint override.
+SPACE = $(call output,MemorySpaceId)
+memory:
+	cd .. && OSM_ENDPOINT= OSM_SPACE_ID=$(SPACE) PYTHONPATH=src \
+		uv run --with boto3 src/memory.py --actor underwriter-ada --session $(CASE) \
+		--said "Exclude the two own-account transfers and recompute the ratio." \
+		--answered "Excluding those transfers the debt-to-income ratio is 0.31."
+	cd .. && OSM_ENDPOINT= OSM_SPACE_ID=$(SPACE) PYTHONPATH=src \
+		uv run --with boto3 src/memory.py --actor underwriter-ada --wait 180 \
+		--recall "what did the underwriter exclude from income"
 
 teardown:
 	aws cloudformation delete-stack --region $(REGION) --stack-name $(STACK)
