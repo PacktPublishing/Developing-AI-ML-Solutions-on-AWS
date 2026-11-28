@@ -143,6 +143,47 @@ template's own. The app's check is the only one locally, and it is the same code
 the ids it cited, to the `/ch09/underwriter-app` log group on AWS and to the
 terminal locally.
 
+## What the agent remembers
+
+A review is rarely one sitting. The underwriter pulls the statement, asks for
+the ratio on a narrower income, is interrupted, and comes back to a case whose
+working context is gone. Amazon OpenSearch Memory keeps that context: the agent
+writes each turn as an event, the service extracts the facts and the session
+summary, and the next question searches them.
+
+What it is allowed to remember matters more than that it can. Memories here are
+scoped to the underwriter and the session, never to the applicant, because a
+memory that carries one applicant's outcome into another's file is an
+unrecorded influence on a credit decision. `SearchMemories` enforces the first
+half: `actorId` is a top-level parameter, not a query field, and a query that
+filters on `system_metadata.actor_id` is refused. The second half is the
+space's own retention, `eventExpiryDays` and `memoryExpiryDays`, which are
+arguments to `CreateSpace` rather than a cleanup job someone has to remember to
+write.
+
+`local/memory/server.py` serves the operations locally. The service speaks AWS
+JSON 1.0 on `POST /`, dispatched by `X-Amz-Target`, so the chapter's code
+changes nothing but `endpoint_url` between the two:
+
+```python
+osm = boto3.client("opensearchmemory", endpoint_url=LOCAL_ENDPOINT)  # or none, on AWS
+space = osm.create_space(
+    name="ch09-underwriter-review",
+    memoryStrategies=[{"type": "SEMANTIC", "name": "case-facts"}],
+    memoryExpiryDays=90,
+)
+```
+
+Spaces, events and memories live in the OpenSearch node already in the stack,
+and Ollama does the extraction and the embeddings that Bedrock does on AWS.
+`CreateEvent` returns once the event is stored and extracts on its own thread,
+which is the service's own timing: a memory is searchable after a strategy has
+run, not when the call returns.
+
+The AWS Emulator, which AWS released in November 2026, covers OpenSearch
+Service, OpenSearch Serverless and OpenSearch Ingestion, but not OpenSearch
+Memory, so the stack serves it from source like the user pool next to it.
+
 ## Layout
 
 - `etl/gen_memos.py`: the synthetic-memo generator, two shapes, `--messy` for
@@ -170,6 +211,8 @@ terminal locally.
 - `src/agent.py`: the Strands agent, memo search plus the statement, the
   supporting documents, and the affordability tools
 - `local/kb-stack.yml`: the compose stack — the OpenSearch node and Dashboards
+- `local/memory/server.py`: Amazon OpenSearch Memory from source — the osm
+  operations the chapter calls, over the local engine
 - `tests/test_opensearch.py`: the score conversion, and a round-trip when a node
   is up
 - `tests/test_affordability.py`: the installment, the ratio, and its inverse
@@ -180,12 +223,15 @@ terminal locally.
 - `tests/test_documents.py`: what the document reader is sent and what it refuses
 - `tests/test_scope.py`: what a search may read, the hybrid query, and the
   underwriter read from a token
+- `tests/test_memory_local.py`: the memory operations boto3 sends the local
+  service, and what it refuses
 
 ## AWS services and local stand-ins
 
 - **AWS services:** Amazon Bedrock (embeddings, Converse), Amazon OpenSearch
-  Service, AWS Lambda, Amazon API Gateway
-- **Local stand-ins:** Ollama (Bedrock), OpenSearch in a container
+  Service, Amazon OpenSearch Memory, AWS Lambda, Amazon API Gateway
+- **Local stand-ins:** Ollama (Bedrock), OpenSearch in a container,
+  `local/memory` (OpenSearch Memory)
 
 ## The underwriter app
 

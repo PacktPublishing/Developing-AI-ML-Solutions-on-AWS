@@ -51,7 +51,7 @@ Diagram:
       Title: "Strands agent"
     Backends:
       Type: AWS::Diagram::VerticalStack
-      Children: [Bedrock, OpenSearch]
+      Children: [OpenSearch, Memory, Bedrock]
     Bedrock:
       Type: AWS::Diagram::Resource
       Preset: "Amazon Bedrock"
@@ -59,10 +59,15 @@ Diagram:
     OpenSearch:
       Type: AWS::Diagram::Resource
       Preset: "Amazon OpenSearch Service"
-      Title: "OpenSearch Service\ndomain + Dashboards"
+      Title: "OpenSearch\nService domain"
+    Memory:
+      Type: AWS::Diagram::Resource
+      Preset: "Analytics"
+      Title: "OpenSearch\nMemory space"
 
   Links:
     - {Source: Underwriter, SourcePosition: E, Target: ApiGateway, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
     - {Source: ApiGateway, SourcePosition: E, Target: Lambda, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
-    - {Source: Agent, SourcePosition: E, Target: Bedrock, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
-    - {Source: Agent, SourcePosition: E, Target: OpenSearch, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Lambda, SourcePosition: E, Target: Bedrock, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Lambda, SourcePosition: E, Target: OpenSearch, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Lambda, SourcePosition: E, Target: Memory, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}

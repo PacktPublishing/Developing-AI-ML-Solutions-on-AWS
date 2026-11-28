@@ -221,6 +221,37 @@
         "cognito-idp:ListTagsForResource"
       ],
       "Resource": "arn:aws:cognito-idp:us-east-1:*:userpool/*"
+    },
+    {
+      "Sid": "MemorySpaces",
+      "Effect": "Allow",
+      "Action": [
+        "osm:CreateSpace",
+        "osm:DeleteSpace",
+        "osm:GetSpace",
+        "osm:ListSpaces",
+        "osm:ListTagsForResource",
+        "osm:TagResource",
+        "osm:UntagResource",
+        "osm:UpdateSpace"
+      ],
+      "Resource": "arn:aws:osm:us-east-1:*:space/*"
+    },
+    {
+      "Sid": "MemoryReadBack",
+      "Effect": "Allow",
+      "Action": [
+        "osm:CreateEvent",
+        "osm:SearchMemories",
+        "osm:ListMemories",
+        "osm:SearchEvents"
+      ],
+      "Resource": "arn:aws:osm:us-east-1:*:space/*",
+      "Condition": {
+        "Null": {
+          "osm:actorId": "false"
+        }
+      }
     }
   ]
 }

@@ -11,6 +11,17 @@ Description: |
   access control gates the domain with a master user. Delete the stack when the
   round is done.
 
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks:
+
+        # AWS::OpenSearchMemory::Space is a real resource type, confirmed with
+        # `aws cloudformation describe-type`, but cfn-lint's bundled
+        # specification lags behind it and reports E3006 "does not exist".
+        # Scoped to this template so the check still runs everywhere else.
+        - E3006
+
 Parameters:
   MasterUserName:
     Description: Fine-grained-access-control master user for Dashboards and indexing
@@ -146,6 +157,22 @@ Resources:
                 Effect: Allow
                 Action: aws-marketplace:ViewSubscriptions
                 Resource: '*'
+
+              # The app writes and reads one underwriter's memories. The Null
+              # check is what makes the actor condition bite: without it a
+              # request that names no actor reads every actor in the space.
+              - Sid: Memory
+                Effect: Allow
+                Action:
+                  - osm:CreateEvent
+                  - osm:SearchMemories
+                  - osm:ListMemories
+                  - osm:SearchEvents
+                  - osm:ListEvents
+                Resource: !Sub arn:aws:osm:${AWS::Region}:${AWS::AccountId}:space/${MemorySpace.SpaceId}
+                Condition:
+                  "Null":
+                    osm:actorId: "false"
 
   # ---------------------------------------------------------------------------
   # who may use the app: named underwriters in a Cognito user pool. Accounts are
@@ -480,6 +507,28 @@ Resources:
                   cfnresponse.send(event, context, cfnresponse.FAILED,
                                    {"Error": str(exc)[:900]}, CONNECTOR)
 
+  # ---------------------------------------------------------------------------
+  # the agent's memory: an Amazon OpenSearch Memory space. A review is the unit,
+  # so the space keeps the facts of the case and the summary the underwriter
+  # comes back to, and forgets both on the schedule set here.
+  # ---------------------------------------------------------------------------
+  MemorySpace:
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Type: AWS::OpenSearchMemory::Space
+    Properties:
+      Name: !Sub ch09-underwriter-review-${AWS::AccountId}
+      MemoryStrategies:
+        - Type: SEMANTIC
+          Name: case-facts
+          Description: what the underwriter established about the case
+        - Type: SUMMARY
+          Name: review-summary
+          Description: the review so far, for the underwriter who comes back to it
+      ExtractionModelId: anthropic.claude-haiku-5-5
+      EventExpiryDays: 30
+      MemoryExpiryDays: 90
+
   NeuralModel:
     Type: AWS::CloudFormation::CustomResource
     Properties:
@@ -493,6 +542,10 @@ Resources:
       Dimension: 1024
 
 Outputs:
+  MemorySpaceId:
+    Description: the OpenSearch Memory space the agent writes its reviews to
+    Value: !GetAtt MemorySpace.SpaceId
+
   DomainEndpoint:
     Value: !GetAtt Kb.DomainEndpoint
 
