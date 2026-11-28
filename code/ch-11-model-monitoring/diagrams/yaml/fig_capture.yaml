@@ -1,0 +1,49 @@
+# Monitoring captured endpoint traffic: the scorecard serves behind a SageMaker
+# endpoint with Data Capture enabled, which writes every request and response to
+# S3 as JSONL. run_monitor.py --capture reads that prefix instead of a batch file
+# and runs the same PSI + SHAP comparison, publishing to CloudWatch. Captured
+# traffic carries no observed outcomes, so the label-dependent bias metrics are
+# not computed on this path.
+Diagram:
+  DefinitionFiles:
+    - Type: LocalFile
+      LocalFile: ../../assets/diagrams/defs/aws-icons-light.yaml
+
+  Resources:
+    Canvas:
+      Type: AWS::Diagram::Canvas
+      Direction: horizontal
+      Children: [Client, AWSCloud]
+
+    Client:
+      Type: AWS::Diagram::Resource
+      Preset: User
+      Title: "ch11-user\ninvoke_endpoint (text/csv)"
+
+    AWSCloud:
+      Type: AWS::Diagram::Cloud
+      Preset: AWSCloudNoLogo
+      Direction: horizontal
+      Children: [Endpoint, Capture, Monitor, CloudWatch]
+
+    Endpoint:
+      Type: AWS::Diagram::Resource
+      Preset: "Amazon SageMaker AI"
+      Title: "ch11-scorecard\nendpoint (ml.m5.large)"
+    Capture:
+      Type: AWS::S3::Bucket
+      Title: "Data Capture\nAllTraffic JSONL"
+    Monitor:
+      Type: AWS::Diagram::Resource
+      Preset: "Amazon SageMaker AI"
+      Title: "run_monitor.py --capture\nPSI + SHAP attribution drift"
+    CloudWatch:
+      Type: AWS::Diagram::Resource
+      Preset: "Amazon CloudWatch"
+      Title: "score-drift / attribution-drift\nalarms"
+
+  Links:
+    - {Source: Client, SourcePosition: E, Target: Endpoint, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Endpoint, SourcePosition: E, Target: Capture, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Capture, SourcePosition: E, Target: Monitor, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}
+    - {Source: Monitor, SourcePosition: E, Target: CloudWatch, TargetPosition: W, TargetArrowHead: {Type: Open}, Type: orthogonal}

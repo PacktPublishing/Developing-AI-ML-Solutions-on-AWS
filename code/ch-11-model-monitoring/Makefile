@@ -98,6 +98,8 @@ diagrams:
 		echo "  $$f"; \
 		"$(AWSDAC)" -f "$$f" -o "diagrams/png/$$(basename $$f .yaml).png" --width $(WIDTH); \
 	done
+	@echo "  diagrams/fig_attribution.py"
+	@uv run diagrams/fig_attribution.py
 
 clean:
 	rm -rf runs-local outputs data/generated catboost_info
