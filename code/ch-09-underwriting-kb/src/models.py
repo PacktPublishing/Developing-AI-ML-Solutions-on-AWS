@@ -7,6 +7,7 @@ import io
 import json
 import math
 import os
+import re
 
 import boto3
 
@@ -35,6 +36,22 @@ OLLAMA_EMBED_MODEL = os.environ.get("OLLAMA_EMBED_MODEL", "mxbai-embed-large")
 # -------------------------------------------------------------------------------
 # Local Bedrock shim
 # -------------------------------------------------------------------------------
+_THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+def _strip_thinking(text: str) -> str:
+    """Drop a thinking model's reasoning and keep only its answer.
+
+    Even with think=False, qwen3 sometimes writes its reasoning into the answer: as a
+    <think> block, or as plain text closed by a bare </think>. Bedrock returns only the
+    answer, so the shim removes both forms to match it.
+    """
+    text = _THINKING.sub("", text)
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    return text.strip()
+
+
 def _as_text(blocks: list[dict]) -> str:
     """Convert message blocks to text for Ollama, extracting text from PDF documents."""
     parts = []
@@ -100,7 +117,7 @@ class LocalBedrockRuntime:
         resp = self._client.chat(
             model=OLLAMA_TEXT_MODEL, messages=chat, options=options, think=False
         )
-        text = resp["message"]["content"]
+        text = _strip_thinking(resp["message"]["content"])
         tokens_in = resp.get("prompt_eval_count") or 0
         tokens_out = resp.get("eval_count") or 0
         return {

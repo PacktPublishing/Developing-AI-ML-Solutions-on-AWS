@@ -33,6 +33,23 @@ def _verified(token: str, issuer: str) -> dict:
     return claims
 
 
+def require_sign_in() -> None:
+    """Refuse to start an app that would serve its routes without sign-in.
+
+    The app needs COGNITO_ISSUER to verify tokens. A missing setting is a
+    deployment mistake, so the app stops at startup instead of running open.
+    ALLOW_OPEN_ACCESS=1 states that an open run is intended, for a local test.
+    """
+    if (
+        not os.environ.get("COGNITO_ISSUER")
+        and os.environ.get("ALLOW_OPEN_ACCESS") != "1"
+    ):
+        raise RuntimeError(
+            "COGNITO_ISSUER is not set: set it to the user pool's issuer, "
+            "or set ALLOW_OPEN_ACCESS=1 for an open local run"
+        )
+
+
 def underwriter(authorization: str | None) -> str:
     """Return the signed-in underwriter's username.
 

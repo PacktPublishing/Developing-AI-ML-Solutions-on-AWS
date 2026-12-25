@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Annotated
 
 from agent import build_agent
-from audit import record, underwriter
+from audit import record, require_sign_in, underwriter
 from documents import Unsupported
 from documents import submit as read_context_document
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, UploadFile
@@ -27,6 +27,7 @@ from retrieve import ask_result, cases_result
 from statements import Unreadable, submit
 from stores import get_store
 
+require_sign_in()
 app = FastAPI(title="Underwriting knowledge base")
 STATIC = Path(__file__).parent / "static"
 
